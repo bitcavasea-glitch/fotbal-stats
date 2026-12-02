@@ -1,7 +1,10 @@
 import streamlit as st
 import requests
+import urllib3
 import math
 from datetime import date
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 st.set_page_config(page_title="Fotbal Stats & Live", page_icon="⚽", layout="centered")
 
@@ -14,14 +17,14 @@ def poisson(k, lamb):
 
 @st.cache_data(ttl=600)
 def get_meciuri(data_str):
-    res = requests.get(f"{BASE_URL}/matches?dateFrom={data_str}&dateTo={data_str}", headers=headers)
+    res = requests.get(f"{BASE_URL}/matches?dateFrom={data_str}&dateTo={data_str}", headers=headers, verify=False)
     if res.status_code != 200:
         return [], res.text
     return res.json().get('matches', []), None
 
 @st.cache_data(ttl=3600)
 def get_clasament(comp_code):
-    res = requests.get(f"{BASE_URL}/competitions/{comp_code}/standings", headers=headers)
+    res = requests.get(f"{BASE_URL}/competitions/{comp_code}/standings", headers=headers, verify=False)
     if res.status_code != 200:
         return []
     standings = res.json().get('standings', [])
@@ -29,20 +32,20 @@ def get_clasament(comp_code):
 
 @st.cache_data(ttl=3600)
 def get_h2h(match_id):
-    res = requests.get(f"{BASE_URL}/matches/{match_id}/head2head?limit=6", headers=headers)
+    res = requests.get(f"{BASE_URL}/matches/{match_id}/head2head?limit=6", headers=headers, verify=False)
     if res.status_code != 200:
         return {}
     return res.json()
 
 @st.cache_data(ttl=86400)
 def get_echipa(team_id):
-    res = requests.get(f"{BASE_URL}/teams/{team_id}", headers=headers)
+    res = requests.get(f"{BASE_URL}/teams/{team_id}", headers=headers, verify=False)
     if res.status_code != 200:
         return {}
     return res.json()
 
 def get_live_match(match_id):
-    res = requests.get(f"{BASE_URL}/matches/{match_id}", headers=headers)
+    res = requests.get(f"{BASE_URL}/matches/{match_id}", headers=headers, verify=False)
     if res.status_code != 200:
         return {}
     return res.json()
