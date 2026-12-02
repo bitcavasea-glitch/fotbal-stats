@@ -5,7 +5,7 @@ from datetime import date
 
 st.set_page_config(page_title="Fotbal Stats & Live", page_icon="⚽", layout="centered")
 
-API_KEY = "0b6f71214c77548c7fe62ea2b99de329"
+API_KEY = "7b73281fb905d54f726748caccf9ca5e"
 BASE_URL = "https://" + "v3.football." + "api-sports.io"
 headers = {'x-apisports-key': API_KEY}
 
