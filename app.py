@@ -15,12 +15,12 @@ def poisson(k, lamb):
 @st.cache_data(ttl=1800)
 def get_meciuri(data_str):
     res = requests.get(f"{BASE_URL}/fixtures?date={data_str}", headers=headers).json()
-    return res.get('response', [])
+    return res.get('response', []), res.get('errors', {})
 
 @st.cache_data(ttl=3600)
 def get_predictii(fixture_id):
     res = requests.get(f"{BASE_URL}/predictions?fixture={fixture_id}", headers=headers).json()
-    return res.get('response', [])
+    return res.get('response', []), res.get('errors', {})
 
 @st.cache_data(ttl=86400)
 def get_lot_jucatori(team_id):
@@ -29,20 +29,23 @@ def get_lot_jucatori(team_id):
 
 def get_live_data(fixture_id):
     res = requests.get(f"{BASE_URL}/fixtures?id={fixture_id}", headers=headers).json()
-    return res.get('response', [])
+    return res.get('response', []), res.get('errors', {})
 
 st.title("⚽ Fotbal Pro Stats & Live")
 
 mod_afisare = st.radio("Ce vrei să vezi?", ["📅 Meciurile Zilei", "🔴 Doar Meciuri LIVE acum"], horizontal=True)
 
 if mod_afisare == "🔴 Doar Meciuri LIVE acum":
-    meciuri = requests.get(f"{BASE_URL}/fixtures?live=all", headers=headers).json().get('response', [])
+    raw = requests.get(f"{BASE_URL}/fixtures?live=all", headers=headers).json()
+    meciuri, erori = raw.get('response', []), raw.get('errors', {})
 else:
     data_selectata = st.date_input("Alege data:", value=date.today())
-    meciuri = get_meciuri(str(data_selectata))
+    meciuri, erori = get_meciuri(str(data_selectata))
 
-if not meciuri:
-    st.warning("Nu există meciuri disponibile momentan sau s-a atins limita zilnică API.")
+if erori:
+    st.error(f"Mesaj API: {erori}")
+elif not meciuri:
+    st.warning("Nu există meciuri disponibile momentan.")
 else:
     ligi = sorted(list(set(f"{m['league']['country']} - {m['league']['name']}" for m in meciuri)))
     liga_aleasa = st.selectbox("🏆 Alege Competiția:", ligi)
@@ -73,12 +76,14 @@ else:
         
     st.info(f"👨‍⚖️ **Arbitru:** {arbitru}")
 
-    tab_live, tab1, tab2, tab3 = st.tabs(["🔴 LIVE", "🎯 Predicții", "📊 Echipe", "🏃‍♂️ Jucători"])
+    tab_live, tab1, tab2, tab3 = st.tabs(["🔴 LIVE", "🎯 Predicții", "📊 Echipe & H2H", "🏃‍♂️ Jucători"])
 
     with tab_live:
         if st.button("🔄 Actualizează Scor & Statistici Live", type="primary", use_container_width=True):
-            live_res = get_live_data(fixture_id)
-            if live_res:
+            live_res, err_live = get_live_data(fixture_id)
+            if err_live:
+                st.error(f"Eroare API: {err_live}")
+            elif live_res:
                 info = live_res[0]
                 status = info['fixture']['status']['long']
                 minut = info['fixture']['status']['elapsed'] or 0
@@ -121,8 +126,10 @@ else:
 
     with tab1:
         if st.button("Calculează Predicțiile Meciului", use_container_width=True):
-            pred_list = get_predictii(fixture_id)
-            if pred_list:
+            pred_list, err_pred = get_predictii(fixture_id)
+            if err_pred:
+                st.error(f"Eroare API: {err_pred}")
+            elif pred_list and len(pred_list) > 0:
                 p_data = pred_list[0]
                 procente = p_data.get('predictions', {}).get('percent', {})
                 sfat = p_data.get('predictions', {}).get('advice', '-')
@@ -164,17 +171,31 @@ else:
                 m3, m4 = st.columns(2)
                 m3.metric("🚩 Estimare Cornere", f"~{est_cornere}")
                 m4.metric("🟨 Estimare Cartonașe", f"~{est_cart}")
+            else:
+                st.warning("⚠️ API-ul nu are încă statistici de predicție generate pentru acest meci (se întâmplă uneori la meciurile de Cupă). Încearcă un meci de campionat (ex: Premier League, La Liga, Serie A)!")
 
     with tab2:
-        pred_list = get_predictii(fixture_id)
+        pred_list, _ = get_predictii(fixture_id)
         if pred_list:
             comp = pred_list[0].get('comparison', {})
+            st.markdown("#### 📊 Comparație Directă")
             for criteriu, valori in comp.items():
                 st.write(f"**{criteriu.capitalize()}**: {home_name} ({valori.get('home')}) vs {away_name} ({valori.get('away')})")
+            
+            h2h = pred_list[0].get('h2h', [])
+            if h2h:
+                st.markdown("#### ⚔️ Ultimele Meciuri Directe (H2H)")
+                for m_h2h in h2h[:5]:
+                    d_m = m_h2h['fixture']['date'][:10]
+                    t_h = m_h2h['teams']['home']['name']
+                    t_a = m_h2h['teams']['away']['name']
+                    g_h = m_h2h['goals']['home']
+                    g_a = m_h2h['goals']['away']
+                    st.write(f"• {d_m}: **{t_h} {g_h} - {g_a} {t_a}**")
+        else:
+            st.info("Datele comparative nu sunt disponibile pentru acest meci.")
 
     with tab3:
-        st.markdown(f"#### Lot {home_name}")
-        lot_h = get_lot_jucatori(home_id)
-        if lot_h and lot_h[0].get('players'):
-            for p in lot_h[0]['players'][:15]:
-                st.write(f"#{p.get('number') or '-'} **{p['name']}** — {p['position']} ({p['age']} ani)")
+        echipa_lot = st.radio("Alege echipa:", [home_name, away_name], horizontal=True)
+        id_ales = home_id if echipa_lot == home_name else away_id
+        lot = get_lot_jucatori(id_ales)
