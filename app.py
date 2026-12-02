@@ -9,7 +9,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 st.set_page_config(page_title="Fotbal Stats & Live", page_icon="⚽", layout="centered")
 
 API_KEY = st.secrets["API_KEY"]
-BASE_URL = api."https://api.football-data.org/v4"
+BASE_URL = "https://api.football-data.org/v4"
 headers = {'X-Auth-Token': API_KEY}
 
 def poisson(k, lamb):
